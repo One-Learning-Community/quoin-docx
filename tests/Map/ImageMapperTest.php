@@ -181,6 +181,42 @@ final class ImageMapperTest extends TestCase
         self::assertSame(['Dropped qr-code @ qr-code[0]'], self::reports(self::$fidelity));
     }
 
+    public function test_alt_text_is_the_pictures_description(): void
+    {
+        $png = self::picture('png');
+        self::assertSame('A "cat" & <dog>', self::export(Image::bytes($png)->alt('A "cat" & <dog>'))->value('//wp:docPr/@descr'));
+        self::assertSame('Scan me', self::export(QrCode::make('https://acme.test')->alt('Scan me'))->value('//wp:docPr/@descr'));
+    }
+
+    public function test_neither_a_decorative_nor_a_missing_alt_warns_in_word(): void
+    {
+        $png = self::picture('png');
+        $export = static function (Image $image, array &$warnings): DocxInspector {
+            $options = new \Quoin\Docx\DocxOptions(
+                onWarning: static function (string $m) use (&$warnings): void {
+                    $warnings[] = $m;
+                },
+                strict: true,
+            );
+            $doc = \Quoin\Document::make(\Quoin\Page::a4()->body($image));
+
+            return DocxInspector::of($doc->export(new \Quoin\Docx\DocxExporter(), $options)->bytes());
+        };
+        $w = [];
+        self::assertSame('', $export(Image::bytes($png)->alt(''), $w)->value('//wp:docPr/@descr'));
+        self::assertSame([], $w);
+        self::assertSame('', $export(Image::bytes($png), $w)->value('//wp:docPr/@descr'));
+        self::assertSame([], $w, 'Word output makes no accessibility claim, so a missing alt is not reported');
+    }
+
+    #[RequiresPhpExtension('imagick')]
+    public function test_svg_alt_replaces_its_title(): void
+    {
+        $xml = static fn (string $title): string => '<svg xmlns="http://www.w3.org/2000/svg" width="40" height="20" viewBox="0 0 40 20">' . $title . '<rect width="40" height="20" fill="#0a0"/></svg>';
+        self::assertSame('Chart', self::export(Svg::fromString($xml('<title>Chart</title>')))->value('//wp:docPr/@descr'));
+        self::assertSame('Rising', self::export(Svg::fromString($xml('<title>Chart</title>'))->alt('Rising'))->value('//wp:docPr/@descr'));
+    }
+
     #[RequiresPhpExtension('imagick')]
     public function test_svg_is_a_picture_at_its_natural_size(): void
     {

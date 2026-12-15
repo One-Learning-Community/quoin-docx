@@ -100,7 +100,7 @@ final class ImageMapper
 
             return [];
         }
-        $label = $n->value() === null ? 'QR code' : 'QR code: ' . $n->value();
+        $label = $n->label();
 
         return [$this->picture($png, $s, $inner, $inner, $path, $label)];
     }

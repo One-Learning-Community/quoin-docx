@@ -128,8 +128,10 @@ final class RowMapper
                 if ($end <= $start) {
                     // Too narrow for a column of its own: its content joins the previous cell.
                     if ($seg['item'] !== null && $last >= 0) {
-                        $prev = $cells[$last]['item'];
-                        $cells[$last]['item'] = $prev === null ? $seg['item'] : ['blocks' => [...$prev['blocks'], ...$seg['item']['blocks']]] + $prev;
+                        $cell = $cells[$last];
+                        $prev = $cell['item'];
+                        $cell['item'] = $prev === null ? $seg['item'] : ['blocks' => [...$prev['blocks'], ...$seg['item']['blocks']]] + $prev;
+                        $cells[$last] = $cell;
                     }
                     continue;
                 }

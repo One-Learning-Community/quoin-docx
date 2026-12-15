@@ -290,7 +290,7 @@ final readonly class Raster
                 usleep(1000);
                 continue;
             }
-            if ($stdin !== null && $write !== []) {
+            if ($stdin !== null && in_array($stdin, $write, true)) {
                 $n = @fwrite($stdin, $in);
                 $in = $n === false ? '' : substr($in, $n);
                 if ($in === '') {

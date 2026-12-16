@@ -101,7 +101,7 @@ final class InlineRowTest extends TestCase
 
     public function test_a_text_with_a_link_span_keeps_its_hyperlink(): void
     {
-        $d = self::export(Row::make(Text::make('See ')->append(new Span('docs', href: 'https://example.com/docs')), 'tail'));
+        $d = self::export(Row::make(Text::make('See ')->append(Span::link('docs', 'https://example.com/docs')), 'tail'));
         self::assertSame(0, $d->count('//w:tbl'));
         self::assertSame(1, $d->count('//w:hyperlink[w:r/w:t="docs"]'));
     }

@@ -394,7 +394,7 @@ final class DocxVisitor implements TreeVisitor
 
             $placed = $table instanceof Frame ? TableMapper::placement($table, $parent) : null;
 
-            return array_sum(array_slice($cols, $placed->col ?? $parent->column, $placed->colspan ?? $node->span()));
+            return array_sum(array_slice($cols, $placed->col ?? $parent->column, $placed->colspan ?? $node->colsSpanned()));
         }
         if ($node instanceof TableRow) {
             return $parent->content;

@@ -10,6 +10,7 @@ use Quoin\Docx\Walk\Frame;
 use Quoin\Export\{Fidelity, LoadedImage};
 use Quoin\{Image, QrCode, Svg};
 use Quoin\Style\{ComputedStyle, ImageFit};
+use Quoin\Support\AltText;
 use Quoin\Value\{Length, Percent};
 
 use function Quoin\mm;
@@ -69,7 +70,7 @@ final class ImageMapper
             $this->unfinished($s, $path);
         }
 
-        return [new DocxImage($bytes, $format, Units::emu($w), Units::emu($h), $n->altText())];
+        return [new DocxImage($bytes, $format, Units::emu($w), Units::emu($h), AltText::spoken($n))];
     }
 
     /** @return list<BlockElement> */
@@ -100,7 +101,7 @@ final class ImageMapper
 
             return [];
         }
-        $label = $n->label();
+        $label = AltText::spoken($n);
 
         return [$this->picture($png, $s, $inner, $inner, $path, $label)];
     }
@@ -121,7 +122,7 @@ final class ImageMapper
             $this->fidelity->approximated('SVG text in the system\'s fonts', $path);
         }
 
-        return [$this->picture($png, $s, $w, $h, $path, $n->altText())];
+        return [$this->picture($png, $s, $w, $h, $path, AltText::spoken($n))];
     }
 
     /**

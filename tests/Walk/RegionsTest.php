@@ -38,7 +38,7 @@ final class RegionsTest extends TestCase
     public function test_disallowed_links_throw(): void
     {
         try {
-            self::export(Text::make('x')->append(new Span('go', href: 'javascript:alert(1)')));
+            self::export(Text::make('x')->append(Span::link('go', 'javascript:alert(1)')));
             self::fail('expected InvalidValue');
         } catch (InvalidValue $e) {
             self::assertStringContainsString('javascript', $e->getMessage());

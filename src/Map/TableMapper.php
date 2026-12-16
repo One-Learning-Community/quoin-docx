@@ -179,7 +179,7 @@ final class TableMapper
         if ($table !== null && $at !== null) {
             $this->continueTo($table, $row, $at->col, true);
         }
-        $row->column = ($at->col ?? $row->column) + ($at->colspan ?? $n->span());
+        $row->column = ($at->col ?? $row->column) + ($at->colspan ?? $n->colsSpanned());
         $row->placed++;
         $v = match ($s->justify) {
             Justify::Center => VerticalAlign::Center,
@@ -192,7 +192,7 @@ final class TableMapper
         }
         $this->floor($s, $row, $table, $at->rowspan ?? 1, $path);
 
-        $style = $this->boxes->cellStyle($s, Units::tw($cell->width), $at->colspan ?? $n->span(), $v ?? VerticalAlign::Top, $row->style, rowSpan: $at->rowspan ?? 1);
+        $style = $this->boxes->cellStyle($s, Units::tw($cell->width), $at->colspan ?? $n->colsSpanned(), $v ?? VerticalAlign::Top, $row->style, rowSpan: $at->rowspan ?? 1);
         if ($table !== null && $at !== null && $at->rowspan > 1) {
             $table->spanStyles[$at->row . ':' . $at->col] = $style;
         }

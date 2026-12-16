@@ -6,6 +6,7 @@ namespace Quoin\Docx\Tests;
 
 use Quoin\{Document, Image, Page, Row, Table, TableCell, Text, Toc};
 use Quoin\Docx\DocxExporter;
+use Quoin\Docx\Map\TocLayoutProbe;
 use Quoin\Docx\Tests\Support\DocxInspector;
 use Quoin\Export\{ExportOptions, FidelityReport};
 use Quoin\Style\Style;
@@ -224,9 +225,9 @@ final class TocDocxTest extends TestCase
 
     public function test_page_numbers_off_skips_the_layout_and_writes_the_field_without_them(): void
     {
-        $before = DocxExporter::$layoutPasses;
+        $before = TocLayoutProbe::$layoutPasses;
         $d = self::export(self::threeSections(Toc::make()->levels(1, 2)), new \Quoin\Docx\DocxOptions(tocPageNumbers: false));
-        self::assertSame($before, DocxExporter::$layoutPasses);
+        self::assertSame($before, TocLayoutProbe::$layoutPasses);
 
         self::assertSame(['Alpha', 'Beta', 'Beta sub', 'Gamma'], $d->values('//w:hyperlink/w:r[1]/w:t'));
         self::assertSame(0, $d->count('//w:hyperlink//w:r[preceding-sibling::w:r[w:fldChar/@w:fldCharType="separate"]][w:t]'));
@@ -236,8 +237,8 @@ final class TocDocxTest extends TestCase
     public function test_docx_options_keep_their_setting_through_from(): void
     {
         $off = new \Quoin\Docx\DocxOptions(tocPageNumbers: false);
-        self::assertFalse(\Quoin\Docx\DocxOptions::from($off)->tocPageNumbers);
-        self::assertTrue(\Quoin\Docx\DocxOptions::from(new ExportOptions())->tocPageNumbers);
+        self::assertFalse(\Quoin\Docx\DocxOptions::from($off)->tocPageNumbers());
+        self::assertTrue(\Quoin\Docx\DocxOptions::from(new ExportOptions())->tocPageNumbers());
     }
 
     public function test_the_page_layout_stops_after_the_last_listed_heading(): void
@@ -248,16 +249,16 @@ final class TocDocxTest extends TestCase
         $d = self::export($doc);
 
         self::assertSame(['2', '3', '4'], $d->values('//w:hyperlink//w:r[preceding-sibling::w:r[w:fldChar/@w:fldCharType="separate"]][w:t]/w:t'));
-        self::assertSame(4, DocxExporter::$pagesLaidOut);
+        self::assertSame(4, TocLayoutProbe::$pagesLaidOut);
     }
 
     public function test_a_document_without_one_never_lays_out_pages(): void
     {
-        $before = DocxExporter::$layoutPasses;
+        $before = TocLayoutProbe::$layoutPasses;
         self::export(Document::make(Page::a4()->body(Text::h1('Heading'))));
-        self::assertSame($before, DocxExporter::$layoutPasses);
+        self::assertSame($before, TocLayoutProbe::$layoutPasses);
 
         self::export(Document::make(Page::a4()->body(Toc::make(), Text::h1('Heading'))));
-        self::assertSame($before + 1, DocxExporter::$layoutPasses);
+        self::assertSame($before + 1, TocLayoutProbe::$layoutPasses);
     }
 }

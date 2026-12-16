@@ -26,12 +26,23 @@ final readonly class DocxOptions extends ExportOptions
         ?FontSet $fonts = null,
         ?\Closure $onWarning = null,
         bool $strict = false,
-        public bool $tocPageNumbers = true,
-        public ?string $rsvgConvert = null,
+        private bool $tocPageNumbers = true,
+        private ?string $rsvgConvert = null,
     ) {
         parent::__construct($theme, $fonts, $onWarning, $strict);
     }
 
+    public function tocPageNumbers(): bool
+    {
+        return $this->tocPageNumbers;
+    }
+
+    public function rsvgConvert(): ?string
+    {
+        return $this->rsvgConvert;
+    }
+
+    /** @internal */
     public static function from(ExportOptions $o): self
     {
         return $o instanceof self ? $o : new self($o->theme(), $o->fonts(), $o->onWarning(), $o->strict());

@@ -53,7 +53,7 @@ final class LineMetricsTest extends TestCase
         $path = tempnam(sys_get_temp_dir(), 'flat');
         file_put_contents($path, $dir . $head . $hhea);
         try {
-            $m = new LineMetrics((new FontSet())->with(new FontFace('Flat', $path)));
+            $m = new LineMetrics((new FontSet())->withFaces(new FontFace('Flat', $path)));
             self::assertSame(1.2, $m->natural('Flat'));
             self::assertSame(0.2, $m->descent('Flat'));
             // No OS/2 table to give a cap height.

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Quoin\Docx\Package;
 
 use Quoin\Docx\Map\Units;
+use Quoin\Exception\WriteFailed;
 use Quoin\Export\Fidelity;
 use Quoin\Text\{FontClass, FontInfo};
 use Quoin\Value\ColumnSpec;
@@ -597,20 +598,20 @@ final class DocxPatcher
     {
         $file = tempnam(sys_get_temp_dir(), 'quoin-docx');
         if ($file === false) {
-            throw new \RuntimeException('Could not create a temporary file');
+            throw new WriteFailed('Could not create a temporary file');
         }
         try {
             file_put_contents($file, $bytes);
             $zip = new \ZipArchive();
             if ($zip->open($file, \ZipArchive::RDONLY) !== true) {
-                throw new \RuntimeException('php-docx wrote an unreadable archive');
+                throw new WriteFailed('php-docx wrote an unreadable archive');
             }
             $parts = [];
             for ($i = 0; $i < $zip->numFiles; $i++) {
                 $name = $zip->getNameIndex($i);
                 $data = $zip->getFromIndex($i);
                 if ($name === false || $data === false) {
-                    throw new \RuntimeException('php-docx wrote an unreadable archive entry');
+                    throw new WriteFailed('php-docx wrote an unreadable archive entry');
                 }
                 $parts[$name] = $data;
             }

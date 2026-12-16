@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Quoin\Docx\Package;
 
+use Quoin\Exception\InvalidArgument;
 use Quoin\Style\ListMarker;
 
 /**
@@ -29,7 +30,7 @@ final class Numbering
     public function instance(ListMarker $marker, int $start): int
     {
         if ($marker === ListMarker::None) {
-            throw new \InvalidArgumentException('ListMarker::None has no numbering');
+            throw new InvalidArgument('ListMarker::None has no numbering');
         }
         $this->abstracts[$marker->name] ??= count($this->abstracts);
         $this->nums[] = [$marker, $start];
@@ -51,7 +52,7 @@ final class Numbering
     public static function marker(int $numId, int $ilvl, ?int $headingLevel): string
     {
         if ($headingLevel !== null && ($headingLevel < 1 || $headingLevel > 6)) {
-            throw new \InvalidArgumentException('Heading level must be 1-6, got ' . $headingLevel);
+            throw new InvalidArgument('Heading level must be 1-6, got ' . $headingLevel);
         }
 
         return self::STYLE_PREFIX . $numId . '-' . $ilvl . ($headingLevel === null ? '' : '-h' . $headingLevel);

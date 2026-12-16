@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Quoin\Docx\Package;
 
+use Quoin\Exception\WriteFailed;
+
 /**
  * A minimal ZIP writer whose bytes depend only on its input: every entry is deflated at one level and
  * stamped with one time, read as UTC (libzip converts times through the process's local time zone).
@@ -21,7 +23,7 @@ final class DeterministicZip
         foreach ($entries as $name => $data) {
             $deflated = gzdeflate($data, 6);
             if ($deflated === false) {
-                throw new \RuntimeException('Could not compress ' . $name);
+                throw new WriteFailed('Could not compress ' . $name);
             }
             $crc = crc32($data);
             $common = pack('vvvvvVVVv', 20, 0, 8, $time, $date, $crc, strlen($deflated), strlen($data), strlen($name));

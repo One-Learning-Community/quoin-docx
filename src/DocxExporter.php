@@ -13,7 +13,7 @@ use Dskripchenko\PhpDocx\Writer\Word2007Writer;
 use Quoin\Backend\DefaultBackend;
 use Quoin\Document;
 use Quoin\Exception\InvalidStructure;
-use Quoin\Docx\Map\{BoxMapper, ColumnsMark, EquationMapper, Flow, ImageMapper, LineMetrics, InlineRow, ListMapper, Raster, RowMapper, TableMapper, TextMapper, TocMapper, Units, WordFonts};
+use Quoin\Docx\Map\{BoxMapper, ColumnsMark, EquationMapper, Flow, ImageMapper, LineMetrics, InlineRow, ListMapper, Raster, RowMapper, TableMapper, TextMapper, TocLayoutProbe, TocMapper, Units, WordFonts};
 use Quoin\Docx\Package\{DocxPatcher, Numbering, PageSetupMapper, PatchSpec};
 use Quoin\Docx\Walk\DocxVisitor;
 use Quoin\Export\{ExportOptions, Exporter, Fidelity, FidelityReport, NoteReporter, Output, PdfOptions};
@@ -32,11 +32,6 @@ use Quoin\Tree\TreeWalker;
  */
 final class DocxExporter implements Exporter
 {
-    /** @internal How many times the hidden page layout for a table of contents has started; tests read it. */
-    public static int $layoutPasses = 0;
-    /** @internal How many pages the last of those layouts laid out before it had every heading's page; tests read it. */
-    public static int $pagesLaidOut = 0;
-
     public const string MIME = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
 
     public function export(Document $doc, ExportOptions $options): Output
@@ -91,7 +86,7 @@ final class DocxExporter implements Exporter
         $text = new TextMapper(new LineMetrics($options->fonts()), $fidelity, $fonts, $themes->document(), $equations);
         $index = TocIndex::collect($doc, $themes);
         $widths = WidthResolver::for($options, 'docx', $index, $themes);
-        $toc = $index->hasToc() ? new TocMapper($index, $options->tocPageNumbers ? self::anchorPages($doc, $options, $index, $themes) : [], $styles, $text, $fonts) : null;
+        $toc = $index->hasToc() ? new TocMapper($index, $options->tocPageNumbers() ? self::anchorPages($doc, $options, $index, $themes) : [], $styles, $text, $fonts) : null;
         $visitor = new DocxVisitor(
             $fidelity,
             $widths,
@@ -101,7 +96,7 @@ final class DocxExporter implements Exporter
             new InlineRow($fidelity, $text, $widths),
             new TableMapper($fidelity, $boxes),
             new ListMapper($numbering, $fidelity),
-            new ImageMapper($fidelity, DefaultBackend::make(false), Raster::detect($options->rsvgConvert)),
+            new ImageMapper($fidelity, DefaultBackend::make(false), Raster::detect($options->rsvgConvert())),
             $toc,
             $themes,
             $equations,
@@ -147,7 +142,7 @@ final class DocxExporter implements Exporter
      */
     private static function anchorPages(Document $doc, DocxOptions $options, TocIndex $index, PageThemes $themes): array
     {
-        self::$layoutPasses++;
+        TocLayoutProbe::$layoutPasses++;
         try {
             $pdf = PdfOptions::from($options);
             $backend = $pdf->backend();
@@ -167,10 +162,10 @@ final class DocxExporter implements Exporter
             // Only each heading's page is kept as the pages are laid out, and layout stops once every listed heading has one.
             $wanted = count($index->entries(1, 4));
             $found = [];
-            self::$pagesLaidOut = 0;
+            TocLayoutProbe::$pagesLaidOut = 0;
             try {
                 (new Paginator(new LayoutEngine($ctx), $ctx))->paginate($doc, static function (PlacedPage $page, int $number) use (&$found, $wanted): null {
-                    self::$pagesLaidOut = $number;
+                    TocLayoutProbe::$pagesLaidOut = $number;
                     $found += Painter::anchorsOn($page, $number);
                     if (count($found) >= $wanted) {
                         throw new AllHeadingsPlaced();

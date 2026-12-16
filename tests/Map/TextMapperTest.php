@@ -84,7 +84,7 @@ final class TextMapperTest extends TestCase
     public function test_a_line_break_inside_a_link_stays_in_one_hyperlink(): void
     {
         $url = 'https://example.test';
-        $t = Text::spans(new Span('one', href: $url), Span::break(), Span::break(), new Span('two', href: $url), Span::break(), new Span('after'));
+        $t = Text::spans(Span::link('one', $url), Span::break(), Span::break(), Span::link('two', $url), Span::break(), new Span('after'));
         $p = $this->para($t);
 
         self::assertCount(3, $p->children);
@@ -98,7 +98,7 @@ final class TextMapperTest extends TestCase
 
     public function test_a_line_break_between_two_different_links_joins_neither(): void
     {
-        $p = $this->para(Text::spans(new Span('a', href: 'https://a.test'), Span::break(), new Span('b', href: 'https://b.test')));
+        $p = $this->para(Text::spans(Span::link('a', 'https://a.test'), Span::break(), Span::link('b', 'https://b.test')));
 
         self::assertCount(3, $p->children);
         self::assertInstanceOf(Hyperlink::class, $p->children[0]);
@@ -109,7 +109,7 @@ final class TextMapperTest extends TestCase
     public function test_spans_links_breaks_and_backgrounds(): void
     {
         $t = Text::spans(
-            new Span('site', href: 'https://example.test'),
+            Span::link('site', 'https://example.test'),
             Span::break(),
             new Span('marked', Style::make(background: Color::rgb(255, 255, 0))),
         );
@@ -135,7 +135,7 @@ final class TextMapperTest extends TestCase
 
     public function test_block_href_wraps_runs_without_their_own(): void
     {
-        $t = Text::spans(new Span('a'), new Span('b', href: 'https://own.test'));
+        $t = Text::spans(new Span('a'), Span::link('b', 'https://own.test'));
         $p = $this->para($t, 'https://x.test');
         self::assertInstanceOf(Hyperlink::class, $p->children[0]);
         self::assertSame('https://x.test', $p->children[0]->href);
@@ -210,7 +210,7 @@ final class TextMapperTest extends TestCase
     public function test_disallowed_span_link_throws(): void
     {
         $this->expectException(InvalidValue::class);
-        $this->para(Text::make('x')->append(new Span('go', href: 'javascript:alert(1)')));
+        $this->para(Text::make('x')->append(Span::link('go', 'javascript:alert(1)')));
     }
 
     public function test_control_characters_keep_the_xml_well_formed(): void

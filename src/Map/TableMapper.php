@@ -100,9 +100,14 @@ final class TableMapper
             $this->continueTo($table, $frame, $reach, true);
         }
 
-        // An "at least" height, as in the PDF: a cell's height or min-height is a floor for its row. Word clips
-        // what overflows an exact height, and its text never measures quite like ours.
-        $floor = max($frame->floor, $table->rowFloors[$frame->rowIndex] ?? 0.0);
+        // An "at least" height, as in the PDF: the row's own height or min-height and its cells' are floors for
+        // it. Word clips what overflows an exact height, and its text never measures quite like ours.
+        $s = $frame->style;
+        $own = $s === null ? 0.0 : max(
+            $s->height instanceof Length ? $s->height->points : 0.0,
+            $s->minHeight instanceof Length ? $s->minHeight->points : 0.0,
+        );
+        $floor = max($frame->floor, $table->rowFloors[$frame->rowIndex] ?? 0.0, $own);
         $height = $floor > 0.0 ? Units::tw($floor) : null;
 
         return new TableRow($frame->cells, isHeader: $frame->header, heightTwips: $height, cantSplit: true, heightRule: RowHeightRule::AtLeast);

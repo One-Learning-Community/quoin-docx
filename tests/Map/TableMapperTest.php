@@ -120,6 +120,20 @@ final class TableMapperTest extends TestCase
         self::assertSame(['Approximated fixed height @ page > body > table[0] > tr[0] > td[0]'], self::exportedReports());
     }
 
+    public function test_a_row_height_or_min_height_is_an_at_least_row_height(): void
+    {
+        $table = Table::make()->columns('1fr 1fr')
+            ->bodyRow(TableRow::make('a', 'b')->minHeight(pt(60)))
+            ->bodyRow(TableRow::make('c', 'd')->height(pt(45)))
+            ->bodyRow(TableRow::make(TableCell::make('e')->minHeight(pt(70)), 'f')->minHeight(pt(30)))
+            ->bodyRow(TableRow::make('g', 'h'));
+        $d = self::export($table);
+        self::assertSame(['1200', '900', '1400'], $d->values(self::TBL . '/w:tr/w:trPr/w:trHeight/@w:val'));
+        self::assertSame(['atLeast', 'atLeast', 'atLeast'], $d->values(self::TBL . '/w:tr/w:trPr/w:trHeight/@w:hRule'));
+        self::assertSame(0, $d->count(self::TBL . '/w:tr[4]/w:trPr/w:trHeight'));
+        self::assertSame([], self::exportedReports(), 'a row height is a floor in the PDF too, so nothing is approximated');
+    }
+
     public function test_a_spanning_cell_shares_its_min_height_among_its_rows(): void
     {
         $table = Table::make()->columns('1fr 1fr')

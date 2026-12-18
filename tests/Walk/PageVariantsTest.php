@@ -64,6 +64,7 @@ final class PageVariantsTest extends TestCase
         $d = self::export(Document::make($a, $b));
         self::assertSame(2, $d->count('//w:sectPr'));
         self::assertSame(1, $d->count('//w:evenAndOddHeaders', 'word/settings.xml'));
+        self::assertSame(1, $d->count('//w:evenAndOddHeaders/following-sibling::w:compat', 'word/settings.xml'), 'w:compat comes after it, in schema order');
         $xp = $d->xpath();
         $ids = [];
         foreach ($xp->query('//w:sectPr') ?: [] as $s) {
@@ -83,7 +84,7 @@ final class PageVariantsTest extends TestCase
         self::assertSame(0, $d->count('//w:titlePg'));
         self::assertStringNotContainsString('w:type="first"', $d->part('word/document.xml'));
         self::assertStringNotContainsString('w:type="even"', $d->part('word/document.xml'));
-        self::assertFalse($d->has('word/settings.xml'));
+        self::assertSame(0, $d->count('//w:evenAndOddHeaders', 'word/settings.xml'));
     }
 
     public function test_background_picture_is_in_every_header_part(): void

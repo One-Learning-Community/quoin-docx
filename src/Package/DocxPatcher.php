@@ -107,6 +107,7 @@ final class DocxPatcher
         if ($spec->mirrorMargins) {
             $parts = self::mirrorMargins($parts);
         }
+        $parts = self::compat($parts);
 
         if ($spec->numbering !== null && !$spec->numbering->isEmpty()) {
             $parts = self::numbering($parts, $spec->numbering);
@@ -121,6 +122,9 @@ final class DocxPatcher
         }
 
         foreach ($parts as $name => $xml) {
+            if (preg_match('~^word/(document|header\d+|footer\d+)\.xml$~', $name) === 1) {
+                $xml = self::complexFields(self::hairlineMarks($xml));
+            }
             if (preg_match('~^word/(document|styles|header\d+|footer\d+)\.xml$~', $name) === 1) {
                 $parts[$name] = self::orderRunProperties($xml);
             }
@@ -429,6 +433,90 @@ final class DocxPatcher
             'word/settings.xml',
             '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
                 . '<w:settings xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:mirrorMargins/></w:settings>',
+            'http://schemas.openxmlformats.org/officeDocument/2006/relationships/settings',
+            'application/vnd.openxmlformats-officedocument.wordprocessingml.settings+xml',
+        );
+    }
+
+    /**
+     * Gives every hairline paragraph (an exact line of at most Flow::HAIRLINE) a paragraph mark as small as its run.
+     * Word honors the exact line height, but Google Docs sizes an empty paragraph by its mark, which otherwise takes
+     * the document's default size and turns each hairline into a full blank line. CT_PPr puts w:rPr before w:sectPr.
+     */
+    private static function hairlineMarks(string $xml): string
+    {
+        $mark = '<w:rPr><w:sz w:val="2"/><w:szCs w:val="2"/></w:rPr>';
+
+        return (string) preg_replace_callback(
+            '~<w:pPr>((?:(?!</w:pPr>).)*)</w:pPr>~s',
+            static function (array $m) use ($mark): string {
+                if (preg_match('~<w:spacing\b[^>]*\bw:line="(\d+)" w:lineRule="exact"~', $m[1], $line) !== 1
+                    || (int) $line[1] > \Quoin\Docx\Map\Flow::HAIRLINE
+                    || str_contains($m[1], '<w:rPr>')) {
+                    return $m[0];
+                }
+                $at = strpos($m[1], '<w:sectPr');
+
+                return '<w:pPr>' . ($at === false ? $m[1] . $mark : substr($m[1], 0, $at) . $mark . substr($m[1], $at)) . '</w:pPr>';
+            },
+            $xml,
+        );
+    }
+
+    /**
+     * Rewrites each w:fldSimple as a complex field (begin, instruction, separate, result, end), every run carrying the
+     * result's run properties. Google Docs drops the formatting of a simple field's result and draws it in the
+     * default size and color; it keeps a complex field's. Word treats the two forms alike.
+     */
+    private static function complexFields(string $xml): string
+    {
+        return (string) preg_replace_callback(
+            '~<w:fldSimple w:instr="([^"]*)"(?:/>|>(.*?)</w:fldSimple>)~s',
+            static function (array $m): string {
+                $result = $m[2] ?? '';
+                $rPr = preg_match('~<w:rPr>.*?</w:rPr>~s', $result, $r) === 1 ? $r[0] : '';
+                $run = static fn (string $inner): string => '<w:r>' . $rPr . $inner . '</w:r>';
+
+                return $run('<w:fldChar w:fldCharType="begin"/>')
+                    . $run('<w:instrText xml:space="preserve">' . $m[1] . '</w:instrText>')
+                    . $run('<w:fldChar w:fldCharType="separate"/>')
+                    . $result
+                    . $run('<w:fldChar w:fldCharType="end"/>');
+            },
+            $xml,
+        );
+    }
+
+    /** Word 2013 and later layout: without it Word opens the file in Compatibility Mode and lays it out as Word 2007 did. */
+    private const string COMPAT = '<w:compat><w:compatSetting w:name="compatibilityMode" w:uri="http://schemas.microsoft.com/office/word" w:val="15"/></w:compat>';
+
+    /**
+     * Adds w:compat to the settings, adding the part when there is none. The settings written before it
+     * (w:evenAndOddHeaders, w:mirrorMargins) all precede w:compat in CT_Settings, so it goes last. A
+     * w:compat already there is left alone.
+     *
+     * @param array<string, string> $parts
+     * @return array<string, string>
+     */
+    private static function compat(array $parts): array
+    {
+        if (isset($parts['word/settings.xml'])) {
+            $xml = $parts['word/settings.xml'];
+            if (preg_match('~<w:compat\b~', $xml) === 1) {
+                return $parts;
+            }
+            $parts['word/settings.xml'] = preg_match('~<w:settings\b[^>]*/>~', $xml) === 1
+                ? (string) preg_replace('~(<w:settings\b[^>]*?)\s*/>~', '$1>' . self::COMPAT . '</w:settings>', $xml, 1)
+                : self::replaceOnce('~</w:settings>~', self::COMPAT . '</w:settings>', $xml, '</w:settings> in word/settings.xml');
+
+            return $parts;
+        }
+
+        return self::addPart(
+            $parts,
+            'word/settings.xml',
+            '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+                . '<w:settings xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">' . self::COMPAT . '</w:settings>',
             'http://schemas.openxmlformats.org/officeDocument/2006/relationships/settings',
             'application/vnd.openxmlformats-officedocument.wordprocessingml.settings+xml',
         );

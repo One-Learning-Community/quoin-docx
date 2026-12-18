@@ -158,6 +158,26 @@ final class PageSetupTest extends TestCase
         self::assertCount(0, self::exportedReports());
     }
 
+    public function test_every_document_asks_for_current_word_layout(): void
+    {
+        // Without it Word opens the file in Compatibility Mode and lays it out as Word 2007 would.
+        foreach ([Page::a4()->body(Text::make('x')), Page::a4()->mirrorMargins()->body(Text::make('x'))] as $page) {
+            $d = self::export($page);
+            self::assertSame('15', $d->value('//w:compat/w:compatSetting[@w:name="compatibilityMode"]/@w:val', 'word/settings.xml'));
+            self::assertSame('http://schemas.microsoft.com/office/word', $d->value('//w:compat/w:compatSetting/@w:uri', 'word/settings.xml'));
+            self::assertSame(1, $d->count('//w:compat', 'word/settings.xml'));
+        }
+        self::assertSame(1, self::export(Page::a4()->mirrorMargins()->body(Text::make('x')))->count('//w:mirrorMargins/following-sibling::w:compat', 'word/settings.xml'));
+    }
+
+    public function test_page_number_fields_keep_their_formatting_when_word_updates_them(): void
+    {
+        $d = self::export(Page::a4()->footer(\Quoin\PageNumber::make('Page {page} of {total}'))->body(Text::make('x')));
+        self::assertSame([' PAGE \\* MERGEFORMAT ', ' NUMPAGES \\* MERGEFORMAT '], $d->values('//w:instrText', 'word/footer1.xml'));
+        self::assertSame(0, $d->count('//w:fldSimple', 'word/footer1.xml'), 'Google Docs drops the formatting of a simple field');
+        self::assertSame(0, $d->count('//w:r[w:fldChar or w:instrText][not(w:rPr/w:sz)]', 'word/footer1.xml'), 'every field run keeps the size');
+    }
+
     public function test_mirrored_docx_opens(): void
     {
         $bytes = Document::make(Page::a4()->mirrorMargins()->body(Text::make('x')))->export(new \Quoin\Docx\DocxExporter())->bytes();

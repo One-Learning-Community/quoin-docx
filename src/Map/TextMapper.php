@@ -235,8 +235,9 @@ final class TextMapper
         $children = [];
         foreach (preg_split('/(\{page\}|\{total\})/', $n->format(), -1, PREG_SPLIT_DELIM_CAPTURE | PREG_SPLIT_NO_EMPTY) ?: [] as $part) {
             $children[] = match ($part) {
-                '{page}' => new Field('PAGE', $rs),
-                '{total}' => new Field('NUMPAGES', $rs),
+                // \\* MERGEFORMAT keeps the run's font, size and color when Word updates the field.
+                '{page}' => Field::page($rs),
+                '{total}' => Field::pageTotal($rs),
                 default => new Run($part, $rs),
             };
         }

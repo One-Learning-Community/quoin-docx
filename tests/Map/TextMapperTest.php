@@ -153,7 +153,7 @@ final class TextMapperTest extends TestCase
         $n = PageNumber::make('Page {page} of {total}');
         $p = $this->mapper()->pageNumber($n, self::styleOf($n));
         $kinds = array_map(static fn ($c): string => $c instanceof Field ? 'F:' . $c->instruction : ($c instanceof Run ? 'R:' . $c->text : '?'), $p->children);
-        self::assertSame(['R:Page ', 'F:PAGE', 'R: of ', 'F:NUMPAGES'], $kinds);
+        self::assertSame(['R:Page ', 'F:PAGE \\* MERGEFORMAT', 'R: of ', 'F:NUMPAGES \\* MERGEFORMAT'], $kinds);
         $first = $p->children[0];
         $field = $p->children[1];
         self::assertInstanceOf(Run::class, $first);

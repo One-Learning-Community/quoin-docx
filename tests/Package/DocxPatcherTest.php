@@ -180,7 +180,81 @@ final class DocxPatcherTest extends TestCase
             }
             self::assertStringContainsString('w:mirrorMargins', self::part(DocxPatcher::patch($bytes, self::spec(true)), 'word/settings.xml'));
         }
-        self::assertFalse(DocxInspector::of(DocxPatcher::patch(self::plain(), self::spec(false)))->has('word/settings.xml'));
+        $plain = DocxInspector::of(DocxPatcher::patch(self::plain(), self::spec(false)));
+        self::assertSame(0, $plain->count('//w:mirrorMargins', 'word/settings.xml'));
+        self::assertSame(1, $plain->count('//w:compat', 'word/settings.xml'), 'every document gets settings for its compatibility mode');
+    }
+
+    /** @return array<string, array{string, string}> settings as found and what the patch must make of them */
+    public static function compatForms(): array
+    {
+        $open = '<w:settings xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">';
+
+        return [
+            'an existing w:compat is kept' => [$open . '<w:compat><w:doNotExpandShiftReturn/></w:compat></w:settings>', $open . '<w:compat><w:doNotExpandShiftReturn/></w:compat></w:settings>'],
+            'a self-closing w:settings is opened' => [substr($open, 0, -1) . ' />', $open . '<w:compat>'],
+        ];
+    }
+
+    #[\PHPUnit\Framework\Attributes\DataProvider('compatForms')]
+    public function test_compat_is_added_once_to_any_settings(string $settings, string $expected): void
+    {
+        $out = DocxPatcher::patch(self::rewrite(self::withEven(), ['word/settings.xml' => '<?xml version="1.0"?>' . $settings]), self::spec(false));
+        self::assertStringContainsString($expected, self::part($out, 'word/settings.xml'));
+        self::assertSame(1, substr_count(self::part($out, 'word/settings.xml'), '<w:compat>'));
+    }
+
+    /** @return array<string, array{string, string}> a body paragraph's properties and what the patch must make of them */
+    public static function hairlineForms(): array
+    {
+        $mark = '<w:rPr><w:sz w:val="2"/><w:szCs w:val="2"/></w:rPr>';
+        $line = '<w:spacing w:line="2" w:lineRule="exact"/>';
+        $sect = '<w:sectPr><w:pgSz w:w="11906" w:h="16838"/></w:sectPr>';
+
+        return [
+            'a hairline gets a small mark' => [$line, $line . $mark],
+            'the mark goes before a section break' => [$line . $sect, $line . $mark . $sect],
+            'an exact line taller than a hairline is left alone' => ['<w:spacing w:line="250" w:lineRule="exact"/>', '<w:spacing w:line="250" w:lineRule="exact"/>'],
+            'an auto line is left alone' => ['<w:spacing w:line="2" w:lineRule="auto"/>', '<w:spacing w:line="2" w:lineRule="auto"/>'],
+            'a mark already there is kept' => [$line . '<w:rPr><w:b/></w:rPr>', $line . '<w:rPr><w:b/></w:rPr>'],
+        ];
+    }
+
+    #[\PHPUnit\Framework\Attributes\DataProvider('hairlineForms')]
+    public function test_a_hairline_paragraph_mark_is_as_small_as_its_line(string $pPr, string $expected): void
+    {
+        $bytes = self::withEven();
+        $doc = (string) preg_replace('~<w:body>~', '<w:body><w:p><w:pPr>' . $pPr . '</w:pPr></w:p>', self::part($bytes, 'word/document.xml'), 1);
+        $out = DocxPatcher::patch(self::rewrite($bytes, ['word/document.xml' => $doc]), self::spec(false));
+        self::assertStringContainsString('<w:body><w:p><w:pPr>' . $expected . '</w:pPr></w:p>', self::part($out, 'word/document.xml'));
+    }
+
+    /** @return array<string, array{string, string}> a simple field and the complex field it must become */
+    public static function fieldForms(): array
+    {
+        $rPr = '<w:rPr><w:color w:val="64748b"/><w:sz w:val="16"/></w:rPr>';
+        $r = static fn (string $inner, string $props): string => '<w:r>' . $props . $inner . '</w:r>';
+        $complex = static fn (string $props, string $result): string => $r('<w:fldChar w:fldCharType="begin"/>', $props)
+            . $r('<w:instrText xml:space="preserve"> PAGE </w:instrText>', $props)
+            . $r('<w:fldChar w:fldCharType="separate"/>', $props)
+            . $result
+            . $r('<w:fldChar w:fldCharType="end"/>', $props);
+        $result = '<w:r>' . $rPr . '<w:t>1</w:t></w:r>';
+
+        return [
+            'every run takes the result formatting' => ['<w:fldSimple w:instr=" PAGE ">' . $result . '</w:fldSimple>', $complex($rPr, $result)],
+            'an empty field has no formatting to copy' => ['<w:fldSimple w:instr=" PAGE "/>', $complex('', '')],
+        ];
+    }
+
+    #[\PHPUnit\Framework\Attributes\DataProvider('fieldForms')]
+    public function test_a_simple_field_becomes_a_complex_field(string $simple, string $expected): void
+    {
+        $bytes = self::withEven();
+        $doc = (string) preg_replace('~<w:body>~', '<w:body><w:p>' . $simple . '</w:p>', self::part($bytes, 'word/document.xml'), 1);
+        $out = self::part(DocxPatcher::patch(self::rewrite($bytes, ['word/document.xml' => $doc]), self::spec(false)), 'word/document.xml');
+        self::assertStringContainsString('<w:body><w:p>' . $expected . '</w:p>', $out);
+        self::assertStringNotContainsString('fldSimple', $out);
     }
 
     /** @return array<string, array{string}> */
@@ -207,7 +281,7 @@ final class DocxPatcherTest extends TestCase
             'without even and odd headers' => ['<w:defaultTabStop w:val="720"/>', $open . '<w:mirrorMargins/><w:defaultTabStop w:val="720"/>'],
             'after the zoom and view it follows' => ['<w:view w:val="print"/><w:zoom w:percent="100"/><w:defaultTabStop w:val="720"/>', $open . '<w:view w:val="print"/><w:zoom w:percent="100"/><w:mirrorMargins/><w:defaultTabStop w:val="720"/>'],
             'before later settings' => ['<w:evenAndOddHeaders/><w:compat/>', $open . '<w:mirrorMargins/><w:evenAndOddHeaders/><w:compat/>'],
-            'in an empty element' => ['', '<w:settings xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:mirrorMargins/></w:settings>'],
+            'in an empty element' => ['', $open . '<w:mirrorMargins/><w:compat>'],
         ];
     }
 

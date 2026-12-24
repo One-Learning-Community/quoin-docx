@@ -195,6 +195,7 @@ final class Flow
         return $run instanceof Run && $run->text === DocxPatcher::COLUMN_BREAK;
     }
 
+
     /** @var ?\WeakMap<Paragraph, true> paragraphs made by hairline(), and their copies */
     private static ?\WeakMap $hairlines = null;
 

@@ -6,7 +6,7 @@ namespace Quoin\Docx;
 
 use Dskripchenko\PhpDocx\Document as DocxDocument;
 use Dskripchenko\PhpDocx\Element\{BlockElement, Image as DocxImage, PageBreak, Paragraph};
-use Dskripchenko\PhpDocx\Style\{CoreProperties, ParagraphStyle, RunStyle, SectionStart, StyleRegistry};
+use Dskripchenko\PhpDocx\Style\{Columns, CoreProperties, ParagraphStyle, RunStyle, SectionStart, StyleRegistry};
 use Quoin\Page;
 use Dskripchenko\PhpDocx\Section;
 use Dskripchenko\PhpDocx\Writer\Word2007Writer;
@@ -102,7 +102,7 @@ final class DocxExporter implements Exporter
             $equations,
         );
         (new TreeWalker($themes))->walk($doc, $visitor);
-        [$sections, $columns] = $this->sections($visitor);
+        $sections = $this->sections($visitor);
         $first = $visitor->pages()[0]['page'];
 
         $meta = $doc->meta();
@@ -122,7 +122,7 @@ final class DocxExporter implements Exporter
             $registry->heading($level, new RunStyle(), new ParagraphStyle());
         }
 
-        $spec = new PatchSpec($fonts->name($root->fontFamily), Units::halfPoints($root->fontSize), $meta->lang, $date, $mirror, $numbering, $fonts->written(), $toc?->fields() ?? [], $columns, $visitor->columnBreaks());
+        $spec = new PatchSpec($fonts->name($root->fontFamily), Units::halfPoints($root->fontSize), $meta->lang, $date, $mirror, $numbering, $fonts->written(), $toc?->fields() ?? [], $visitor->columnBreaks());
         $inlineMaths = $equations->inlineIds();
         foreach ($visitor->maths() as $id => $omml) {
             $spec = $spec->withMath($id, $omml, isset($inlineMaths[$id]));
@@ -193,7 +193,7 @@ final class DocxExporter implements Exporter
      * A page's flows split its body at their marks: each flow is a continuous section with its columns, and what follows
      * is a continuous one-column section (a hairline alone when nothing does, which levels the columns).
      *
-     * @return array{non-empty-list<Section>, array<int, string>} the sections, and each flow section's `w:cols` XML by index
+     * @return non-empty-list<Section>
      */
     private function sections(DocxVisitor $visitor): array
     {
@@ -216,7 +216,6 @@ final class DocxExporter implements Exporter
         }
 
         $sections = [];
-        $columns = [];
         foreach ($groups as $g => $pages) {
             $segments = self::withoutEmptySegments(self::segments($this->body($pages)));
             if ($g > 0) {
@@ -260,14 +259,11 @@ final class DocxExporter implements Exporter
                     $eh = self::variant($page->evenHeaderNodes() !== null, $first, 'even-header', $normalHeader, true, $floats);
                     $ef = self::variant($page->evenFooterNodes() !== null, $first, 'even-footer', $normalFooter, false, $floats);
                 }
-                if ($segment['cols'] !== null) {
-                    $columns[count($sections)] = $segment['cols'];
-                }
-                $sections[] = new Section($body, $header, $footer, PageSetupMapper::setup($page), $fh, $ff, $eh, $ef, $i === 0 ? SectionStart::NextPage : SectionStart::Continuous);
+                $sections[] = new Section($body, $header, $footer, PageSetupMapper::setup($page), $fh, $ff, $eh, $ef, $i === 0 ? SectionStart::NextPage : SectionStart::Continuous, columns: $segment['cols']);
             }
         }
 
-        return [$sections, $columns];
+        return $sections;
     }
 
     /**
@@ -275,8 +271,8 @@ final class DocxExporter implements Exporter
      * The one after a flow that ends the body stays, as the hairline that levels the flow's columns, and so does a
      * body's only segment.
      *
-     * @param non-empty-list<array{blocks: list<BlockElement>, cols: ?string}> $segments
-     * @return non-empty-list<array{blocks: list<BlockElement>, cols: ?string}>
+     * @param non-empty-list<array{blocks: list<BlockElement>, cols: ?Columns}> $segments
+     * @return non-empty-list<array{blocks: list<BlockElement>, cols: ?Columns}>
      */
     private static function withoutEmptySegments(array $segments): array
     {
@@ -293,10 +289,10 @@ final class DocxExporter implements Exporter
     }
 
     /**
-     * A body cut at its column marks: the blocks before a flow, the flow's own with its `w:cols`, and the blocks after it.
+     * A body cut at its column marks: the blocks before a flow, the flow's own with its columns, and the blocks after it.
      *
      * @param list<BlockElement> $body
-     * @return non-empty-list<array{blocks: list<BlockElement>, cols: ?string}>
+     * @return non-empty-list<array{blocks: list<BlockElement>, cols: ?Columns}>
      */
     private static function segments(array $body): array
     {

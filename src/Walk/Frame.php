@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Quoin\Docx\Walk;
 
 use Dskripchenko\PhpDocx\Element\{BlockElement, TableCell, TableRow};
+use Dskripchenko\PhpDocx\Style\Columns;
 use Quoin\Layout\{FlexSlot, TableGrid};
 use Quoin\Node;
 use Quoin\Style\ComputedStyle;
@@ -49,8 +50,8 @@ final class Frame
     public bool $header = false;
     /** Whether this node's decorated box is a Word table: lists inside it start again at level 0. */
     public bool $boxCell = false;
-    /** The `w:cols` XML when this node is a column flow that becomes a Word column section; null otherwise. */
-    public ?string $cols = null;
+    /** The section columns when this node is a column flow that becomes a Word column section; null otherwise. */
+    public ?Columns $cols = null;
     /** What a faded child lies on: the nearest fill, else white. */
     public Color $backdrop;
 

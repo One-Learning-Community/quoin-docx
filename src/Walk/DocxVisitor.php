@@ -5,10 +5,9 @@ declare(strict_types=1);
 namespace Quoin\Docx\Walk;
 
 use Dskripchenko\PhpDocx\Element\{BlockElement, Image as DocxImage, PageBreak as DocxPageBreak, Paragraph};
-use Dskripchenko\PhpDocx\Style\{Alignment, HorizontalAnchor, ImagePosition, ParagraphStyle, VerticalAnchor};
+use Dskripchenko\PhpDocx\Style\{Alignment, Columns, HorizontalAnchor, ImagePosition, ParagraphStyle, VerticalAnchor};
 use Quoin\{ColumnBreak, Equation, Image, Link, ListItem, ListNode, Node, Page, PageBreak, PageNumber, PdfPage, Place, QrCode, Spacer, Svg, Table, TableCell, TableRow, Text, Toc, View};
-use Quoin\Docx\Map\{BadgeRun, BoxMapper, ColumnsMark, EquationMapper, Fade, Flow, ImageMapper, InlineRow, ListMapper, RowMapper, TableMapper, TextMapper, TocMapper, Units};
-use Quoin\Docx\Package\DocxPatcher;
+use Quoin\Docx\Map\{BadgeRun, BoxMapper, ColumnsMapper, ColumnsMark, EquationMapper, Fade, Flow, ImageMapper, InlineRow, ListMapper, RowMapper, TableMapper, TextMapper, TocMapper, Units};
 use Quoin\Export\Fidelity;
 use Quoin\Layout\ColumnFlowLayouter;
 use Quoin\Layout\{TableGrid, WidthResolver};
@@ -32,8 +31,8 @@ final class DocxVisitor implements TreeVisitor
     private array $regions = [];
     /** @var list<array{page: Page, regions: array<string, list<BlockElement>>, floats: list<DocxImage>}> */
     private array $pages = [];
-    private ?Page $page = null;
     private int $columnBreaks = 0;
+    private ?Page $page = null;
     /** True inside a background or overlay region: only its pictures reach Word, as floating pictures. */
     private bool $skipping = false;
     /** The background or overlay region being walked. */
@@ -320,10 +319,10 @@ final class DocxVisitor implements TreeVisitor
     }
 
     /**
-     * The `w:cols` XML when a flow on the page becomes a Word column section; null where it comes out as one column.
+     * The section columns when a flow on the page becomes a Word column section; null where it comes out as one column.
      * A misplaced flow throws from the builder and is noted from markup, as in the PDF and HTML.
      */
-    private function flowColumns(ColumnSpec $spec, ComputedStyle $style, Visit $at): ?string
+    private function flowColumns(ColumnSpec $spec, ComputedStyle $style, Visit $at): ?Columns
     {
         $placement = ColumnFlows::placement($at->ancestors(), $at->region());
         if ($placement->isBlocked()) {
@@ -350,7 +349,7 @@ final class DocxVisitor implements TreeVisitor
             }
         }
 
-        return DocxPatcher::colsXml($fitted, $this->stack[0]->width);
+        return ColumnsMapper::columns($fitted, $this->stack[0]->width);
     }
 
     /** @return list<BlockElement> */

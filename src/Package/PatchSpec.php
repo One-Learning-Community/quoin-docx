@@ -28,8 +28,6 @@ final readonly class PatchSpec
         public array $fonts = [],
         /** @var list<TocField> the tables of contents, in the order of their marker paragraphs */
         public array $tocs = [],
-        /** @var array<int, string> `w:cols` XML by section index, in document order; DocxPatcher writes it after the section's `w:pgMar` */
-        public array $columns = [],
         /** How many column break runs (Flow::columnBreak()) the body holds; DocxPatcher turns exactly that many into breaks. */
         public int $columnBreaks = 0,
         /** @var array<int, string> OMML by equation id; DocxPatcher swaps each `DocxPatcher::MATH . id` marker run for its markup */
@@ -51,7 +49,6 @@ final readonly class PatchSpec
             $this->numbering,
             $this->fonts,
             $this->tocs,
-            $this->columns,
             $this->columnBreaks,
             array_replace($this->maths, [$id => $omml]),
             $inline ? array_replace($this->inlineMaths, [$id => true]) : $this->inlineMaths,

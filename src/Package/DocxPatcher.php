@@ -8,7 +8,6 @@ use Quoin\Docx\Map\Units;
 use Quoin\Exception\WriteFailed;
 use Quoin\Export\Fidelity;
 use Quoin\Text\{FontClass, FontInfo};
-use Quoin\Value\ColumnSpec;
 
 /**
  * Fixes php-docx's output where it can't express what the export needs: `left`/`right` alignment
@@ -88,9 +87,6 @@ final class DocxPatcher
             }
         }
 
-        if ($spec->columns !== []) {
-            $parts = self::columns($parts, $spec->columns);
-        }
         $parts = self::columnBreaks($parts, $spec->columnBreaks);
         $parts = self::maths($parts, $spec->maths, $spec->inlineMaths);
 
@@ -155,61 +151,6 @@ final class DocxPatcher
             },
             $xml,
         );
-    }
-
-    /**
-     * The `w:cols` element for a flow's section: equal columns, or each column's width and the space after it when the
-     * widths or the gaps differ. A rule is `w:sep`. Twips are rounded from points.
-     */
-    public static function colsXml(ColumnSpec $spec, float $widthPt): string
-    {
-        $sep = $spec->rule === null ? '' : ' w:sep="1"';
-        $tw = Units::tw(...);
-        if ($spec->shares === null && count(array_unique($spec->gaps)) <= 1) {
-            return '<w:cols w:num="' . $spec->count . '" w:space="' . $tw($spec->gaps[0] ?? ColumnSpec::DEFAULT_GAP) . '"' . $sep . '/>';
-        }
-        $cols = '';
-        foreach ($spec->columns($widthPt) as $i => $column) {
-            $cols .= '<w:col w:w="' . $tw($column['width']) . '"' . ($i < $spec->count - 1 ? ' w:space="' . $tw($spec->gaps[$i]) . '"' : '') . '/>';
-        }
-
-        return '<w:cols w:num="' . $spec->count . '" w:equalWidth="0"' . $sep . '>' . $cols . '</w:cols>';
-    }
-
-    /**
-     * Puts each section's `w:cols` right after its `w:pgMar` (schema order: pgMar, ..., cols, ..., titlePg). Sections are
-     * counted in document order: the ones that end in a paragraph's properties, then the body's own.
-     *
-     * @param array<string, string> $parts
-     * @param array<int, string> $columns
-     * @return array<string, string>
-     */
-    private static function columns(array $parts, array $columns): array
-    {
-        $index = -1;
-        $parts['word/document.xml'] = (string) preg_replace_callback(
-            '~<w:sectPr>.*?</w:sectPr>~s',
-            static function (array $m) use (&$index, $columns): string {
-                $index++;
-                if (!isset($columns[$index])) {
-                    return $m[0];
-                }
-                $out = preg_replace('~(<w:pgMar\b[^>]*/>)~', '$1' . str_replace(['\\', '$'], ['\\\\', '\\$'], $columns[$index]), $m[0], 1, $count);
-                if ($out === null || $count !== 1) {
-                    throw new \LogicException('php-docx output changed: section ' . $index . ' properties not found');
-                }
-
-                return $out;
-            },
-            $parts['word/document.xml'] ?? '',
-        );
-        foreach (array_keys($columns) as $wanted) {
-            if ($wanted > $index) {
-                throw new \LogicException('php-docx output changed: section ' . $wanted . ' properties not found');
-            }
-        }
-
-        return $parts;
     }
 
     /**

@@ -19,7 +19,7 @@ The Word file is written by [`dskripchenko/php-docx`](https://github.com/dskripc
 composer require quoin/docx
 ```
 
-You need PHP 8.4 with `ext-zip`, and `quoin/core`.
+You need PHP 8.4+ with `ext-zip`, and `quoin/core`.
 
 ## Use
 

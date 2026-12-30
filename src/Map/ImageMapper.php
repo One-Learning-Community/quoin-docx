@@ -9,6 +9,7 @@ use Quoin\Backend\Backend;
 use Quoin\Docx\Walk\Frame;
 use Quoin\Export\{Fidelity, LoadedImage};
 use Quoin\{Image, QrCode, Svg};
+use Quoin\Office\{PictureFormat, Raster};
 use Quoin\Style\{ComputedStyle, ImageFit};
 use Quoin\Support\AltText;
 use Quoin\Value\{Length, Percent};
@@ -38,7 +39,7 @@ final class ImageMapper
     {
         $this->roundedCorners($s, $path);
         $img = $this->load($n);
-        $word = $this->raster->forWord($img->bytes, $img->mime);
+        $word = $this->raster->forOffice($img->bytes, $img->mime);
         if ($word === null) {
             $this->fidelity->dropped('image type ' . $img->mime, $path);
 
@@ -56,7 +57,7 @@ final class ImageMapper
             [$w, $h] = [$iw * $scale, $ih * $scale];
         }
 
-        $mime = $format === ImageFormat::Jpeg ? 'image/jpeg' : 'image/png';
+        $mime = $format === PictureFormat::Jpeg ? 'image/jpeg' : 'image/png';
         $done = $this->raster->finish($bytes, $mime, $w, $h, $cover, $s->opacity);
         if ($done !== null) {
             [$bytes, $format] = $done;
@@ -70,7 +71,7 @@ final class ImageMapper
             $this->unfinished($s, $path);
         }
 
-        return [new DocxImage($bytes, $format, Units::emu($w), Units::emu($h), AltText::spoken($n))];
+        return [new DocxImage($bytes, ImageFormat::from($format->value), Units::emu($w), Units::emu($h), AltText::spoken($n))];
     }
 
     /** @return list<BlockElement> */

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Quoin\Docx\Package;
 
+use Quoin\Office\DeterministicZip;
 use Quoin\Docx\Map\Units;
 use Quoin\Exception\WriteFailed;
 use Quoin\Export\Fidelity;

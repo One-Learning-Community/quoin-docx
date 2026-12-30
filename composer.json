@@ -29,7 +29,7 @@
             "options": {
                 "symlink": true,
                 "versions": {
-                    "quoin/core": "1.0.x-dev"
+                    "quoin/core": "1.1.x-dev"
                 }
             }
         }
@@ -38,7 +38,7 @@
         "php": "^8.4",
         "ext-zip": "*",
         "dskripchenko/php-docx": "^1.19",
-        "quoin/core": "~1.0.0",
+        "quoin/core": "~1.1.0",
         "phactorial/phactorial": "^1.0"
     },
     "require-dev": {

@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace Quoin\Docx\Tests;
 
 use Quoin\Docx\DocxExporter;
-use Quoin\Docx\Map\Raster;
+use Quoin\Office\Raster;
 use Quoin\Docx\Tests\Support\{Documents, DocxInspector};
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;

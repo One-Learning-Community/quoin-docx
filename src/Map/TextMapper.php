@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Quoin\Docx\Map;
 
+use Quoin\Office\LineMetrics;
 use Dskripchenko\PhpDocx\Element\{Bookmark, Field, Hyperlink, InlineElement, Paragraph, Run};
 use Dskripchenko\PhpDocx\Style\{Alignment, ParagraphStyle, RunStyle};
 use Quoin\{Node, PageNumber, Text, View};
